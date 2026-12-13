@@ -11,6 +11,7 @@ Also raises a repair issue when a tracker's subscription is about to expire.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -117,11 +118,14 @@ class GeoRideCoordinator(DataUpdateCoordinator[TrackersById]):
                 continue
             indexed[int(tid)] = tracker
 
-        await self._maybe_refresh_maintenance(indexed)
+        # Independent fetches, each tolerating its own per-tracker errors: run together.
+        await asyncio.gather(
+            self._maybe_refresh_maintenance(indexed),
+            self._maybe_refresh_last_trips(indexed),
+            self._poll_events(indexed),
+        )
         for tid, tracker in indexed.items():
             tracker["hasBeacon"] = bool(self.beacons.get(tid))
-        await self._maybe_refresh_last_trips(indexed)
-        await self._poll_events(indexed)
         self._check_subscription_expiry(indexed)
 
         # `self.data` is the previous snapshot here (set by the base class
