@@ -73,16 +73,15 @@ class GeoRideBeaconEntity(CoordinatorEntity[GeoRideCoordinator]):
             config_entry_id=coordinator.config_entry.entry_id,
             identifiers={(DOMAIN, str(tracker_id))},
         )
-        device_info = DeviceInfo(
+        # Built in one call: since Home Assistant 2026.12 device infos are dataclasses and setting a key is deprecated.
+        self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"beacon-{beacon_id}")},
             name=beacon.get("name") or f"GeoRide beacon {beacon_id}",
             manufacturer=MANUFACTURER,
             model=beacon.get("model"),
             via_device_id=parent.id,
+            connections=connections,
         )
-        if connections:
-            device_info["connections"] = connections
-        self._attr_device_info = device_info
 
     @property
     def _beacon(self) -> dict[str, Any]:
