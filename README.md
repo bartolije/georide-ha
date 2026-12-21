@@ -35,6 +35,9 @@ connues*). Les **motos
 partagées** avec toi par leur propriétaire apparaissent comme les
 tiennes (vérifié avec un compte qui en a deux).
 
+**La suite** (accessoires GeoRide, réglages) : voir la
+[feuille de route](ROADMAP.md).
+
 ---
 
 ## Installation
