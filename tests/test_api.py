@@ -341,7 +341,7 @@ class TestLastTrip:
 class TestOtherReads:
     async def test_maintenance_time_counter_in_days(self):
         client, _ = await _ready_client({
-            ("GET", f"/v1/vehicles/{VID}/maintenances"): _resp(200, [
+            ("GET", f"/v2/vehicles/{VID}/maintenances"): _resp(200, [
                 {"id": "maintenance_1", "name": "Pneu avant", "distance": None,
                  "time": {"every": 15, "unit": "days", "lastMaintenanceDate": "2026-09-13T11:27:50Z", "todo": -3389630}},
                 {"id": "maintenance_2", "name": "Vidange", "time": None, "distance": {"every": 6000000, "todo": 1500000}},
@@ -350,6 +350,19 @@ class TestOtherReads:
         time_item, dist_item = await client.get_maintenance(2216122)
         assert time_item["todo"] == -39 and time_item["dateUnitType"] == "days"
         assert dist_item["todo"] == 1500000 and dist_item["dateUnitType"] is None
+
+    async def test_maintenance_due_by_time_or_distance_gives_two_counters(self):
+        client, _ = await _ready_client({
+            ("GET", f"/v2/vehicles/{VID}/maintenances"): _resp(200, [
+                {"id": "maintenance_1", "name": "Vidange",
+                 "time": {"every": 1, "unit": "years", "lastMaintenanceDate": "2026-09-13T11:27:50Z", "todo": 864000},
+                 "distance": {"every": 6000000, "lastMaintenance": 0, "todo": 1500000}},
+            ])
+        })
+        by_time, by_distance = await client.get_maintenance(2216122)
+        assert (by_time["id"], by_time["name"], by_time["todo"]) == ("maintenance_1", "Vidange", 10)
+        assert (by_distance["id"], by_distance["name"]) == ("maintenance_1-distance", "Vidange (distance)")
+        assert by_distance["todo"] == 1500000 and by_distance["dateUnitType"] is None
 
     async def test_beacons_empty_when_unsupported(self):
         client, _ = await _ready_client({("GET", f"/v1/trackers/{TID}/recognition/beacons"): NOT_SUPPORTED})

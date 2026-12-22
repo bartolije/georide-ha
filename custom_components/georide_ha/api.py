@@ -245,14 +245,14 @@ class GeoRideApiClient:
         }
 
     async def get_maintenance(self, tracker_id: int) -> list[dict[str, Any]]:
-        """Return maintenance items in the v1 shape (`todo` + `dateUnitType`).
+        """Return one flat entry (`todo` + `dateUnitType`) per maintenance counter.
 
-        v2 nests the counter under `time` (todo in seconds) or `distance`;
-        time counters are converted to days.
+        GeoRide nests the counters under `time` (todo in seconds, converted to
+        days) and `distance`; an item due at whichever comes first has both.
         """
         vid = self._vehicle_id(tracker_id)
-        items = await self._request("GET", f"/v1/vehicles/{vid}/maintenances")
-        return [_maintenance_payload(item) for item in items or []]
+        items = await self._request("GET", f"/v2/vehicles/{vid}/maintenances")
+        return [entry for item in items or [] for entry in _maintenance_payloads(item)]
 
     async def get_tracker_beacons(self, tracker_id: int) -> list[dict[str, Any]]:
         """Return the Bluetooth badges paired with the tracker ([] if unsupported)."""
@@ -465,15 +465,20 @@ def _is_recent(timestamp: Any) -> bool | None:
     return datetime.now(tz=timezone.utc) - fix < MOVING_FIX_AGE
 
 
-def _maintenance_payload(item: dict[str, Any]) -> dict[str, Any]:
+def _maintenance_payloads(item: dict[str, Any]) -> list[dict[str, Any]]:
     time = item.get("time") or {}
     distance = item.get("distance") or {}
     out = {"id": item.get("id"), "name": item.get("name")}
-    if time:
-        todo = time.get("todo")
-        days = round(todo / 86400) if isinstance(todo, (int, float)) else None
-        return {**out, "todo": days, "dateUnitType": "days", "every": time.get("every"),
-                "lastMaintenanceDate": time.get("lastMaintenanceDate")}
     # Distance counters: todo and every are in meters.
-    return {**out, "todo": distance.get("todo"), "dateUnitType": None,
-            "every": distance.get("every")}
+    by_distance = {**out, "todo": distance.get("todo"), "dateUnitType": None,
+                   "every": distance.get("every")}
+    if not time:
+        return [by_distance]
+    todo = time.get("todo")
+    days = round(todo / 86400) if isinstance(todo, (int, float)) else None
+    by_time = {**out, "todo": days, "dateUnitType": "days", "every": time.get("every"),
+               "lastMaintenanceDate": time.get("lastMaintenanceDate")}
+    if not distance:
+        return [by_time]
+    # Both: the time counter keeps the plain id, so its existing sensor stays.
+    return [by_time, {**by_distance, "id": f"{out['id']}-distance", "name": f"{out['name']} (distance)"}]
