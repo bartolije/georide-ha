@@ -254,6 +254,16 @@ class GeoRideApiClient:
         items = await self._request("GET", f"/v2/vehicles/{vid}/maintenances")
         return [entry for item in items or [] for entry in _maintenance_payloads(item)]
 
+    async def get_accessories(self, tracker_id: int) -> dict[str, Any]:
+        """Return GeoRide's raw answers about the accessories, for diagnostics only."""
+        base = f"/v1/trackers/{self._tracker_id(tracker_id)}"
+        wheels, detects, alarm = await asyncio.gather(
+            self._optional(f"{base}/accessories/live-wheels"),
+            self._optional(f"{base}/accessories/live-detects"),
+            self._optional(f"{base}/settings/live-alarm"),
+        )
+        return {"live_wheels": wheels, "live_detects": detects, "live_alarm": alarm}
+
     async def get_tracker_beacons(self, tracker_id: int) -> list[dict[str, Any]]:
         """Return the Bluetooth badges paired with the tracker ([] if unsupported)."""
         trid = self._tracker_id(tracker_id)

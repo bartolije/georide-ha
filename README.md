@@ -384,7 +384,10 @@ d'arriver (« fetch failed … keeping previous »), puis son retour.
 
 Pour un instantané complet : *Paramètres → Appareils et services →
 GeoRide → ⋮ → Télécharger les diagnostics*. La session, les
-coordonnées GPS et l'e-mail y sont masqués.
+coordonnées GPS et l'e-mail y sont masqués. Il contient aussi ce que
+GeoRide renvoie pour tes accessoires (Live Wheel, Live Detect, Live
+Alarm), sans leur nom ni leur adresse Bluetooth : c'est ce fichier
+qu'il faut joindre pour aider à les prendre en charge.
 
 Si l'intégration apparaît en erreur, c'est le plus souvent une session
 expirée : valide la notification de nouvelle authentification (ou
