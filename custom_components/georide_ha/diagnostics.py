@@ -32,6 +32,19 @@ _TRACKER_TO_REDACT = {
     "georideTrackerId",
 }
 
+# Accessories are named by their owner and identified by their Bluetooth address.
+_ACCESSORY_TO_REDACT = {"id", "name", "macAddress", "frontMacAddress", "rearMacAddress"}
+
+
+async def _accessories(coordinator: GeoRideCoordinator, tracker_id: int) -> dict[str, Any]:
+    """What GeoRide answers about the accessories of a tracker, read on demand."""
+    try:
+        return async_redact_data(
+            await coordinator.client.get_accessories(tracker_id), _ACCESSORY_TO_REDACT
+        )
+    except GeoRideError as err:
+        return {"error": _mask_ids(str(err))}
+
 
 def _mask_ids(path: str) -> str:
     """Hide the account-specific identifiers of an API path, keep its shape."""
@@ -54,6 +67,8 @@ async def async_get_config_entry_diagnostics(
             async_redact_data(tracker, _TRACKER_TO_REDACT)
             for tracker in coordinator.data.values()
         ],
+        # Same order as "trackers".
+        "accessories": [await _accessories(coordinator, tid) for tid in coordinator.data],
         "update_interval_seconds": (
             coordinator.update_interval.total_seconds()
             if coordinator.update_interval
@@ -86,4 +101,5 @@ async def async_get_device_diagnostics(
 
     return {
         "tracker": async_redact_data(coordinator.data[tracker_id], _TRACKER_TO_REDACT),
+        "accessories": await _accessories(coordinator, tracker_id),
     }

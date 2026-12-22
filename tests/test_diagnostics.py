@@ -13,6 +13,7 @@ from homeassistant.helpers import device_registry as dr  # noqa: E402
 from pytest_homeassistant.common import MockConfigEntry  # noqa: E402
 
 from custom_components.georide_ha import diagnostics  # noqa: E402
+from custom_components.georide_ha.api import GeoRideError  # noqa: E402
 from custom_components.georide_ha.const import DOMAIN  # noqa: E402
 
 
@@ -24,6 +25,11 @@ def _mock_coordinator(trackers):
     coord.client._unsupported = {"/v1/trackers/tracker_5634qxjxee9aab8ajreg/manual-lock", "/v1/subscriptions/axusub_7fj3k29dkq"}
     coord.client._skipped = set()
     coord.client.get_session_expiry = AsyncMock(return_value="2027-02-20T17:28:02.117Z")
+    coord.client.get_accessories = AsyncMock(return_value={
+        "live_wheels": [{"id": "wheel_1", "name": "Ma moto", "front": {"macAddress": "AA:BB:CC:DD:EE:FF", "pressure": 2.4}}],
+        "live_detects": [],
+        "live_alarm": None,
+    })
     return coord
 
 
@@ -94,6 +100,17 @@ class TestEntryDiagnostics:
         assert result["skipped_vehicles"] == 0
         assert result["session_expires"] == "2027-02-20T17:28:02.117Z"
 
+    async def test_accessories_keep_values_and_hide_identity(self, hass):
+        coord = _mock_coordinator([SAMPLE_TRACKER])
+        wheel = (await diagnostics._accessories(coord, 999))["live_wheels"][0]
+        assert wheel["front"] == {"macAddress": "**REDACTED**", "pressure": 2.4}
+        assert wheel["id"] == wheel["name"] == "**REDACTED**"
+
+    async def test_accessories_error_does_not_break_the_download(self, hass):
+        coord = _mock_coordinator([SAMPLE_TRACKER])
+        coord.client.get_accessories.side_effect = GeoRideError("GET /v1/trackers/tracker_5634qxjxee9a failed")
+        assert await diagnostics._accessories(coord, 999) == {"error": "GET /v1/trackers/tracker_… failed"}
+
 
 class TestDeviceDiagnostics:
     async def test_returns_redacted_tracker_payload(self, hass):
@@ -115,6 +132,7 @@ class TestDeviceDiagnostics:
 
         result = await diagnostics.async_get_device_diagnostics(hass, entry, device)
         assert "tracker" in result
+        assert result["accessories"]["live_wheels"][0]["front"]["pressure"] == 2.4
         assert result["tracker"]["latitude"] == "**REDACTED**"
         assert result["tracker"]["trackerName"] == "Test bike"
 

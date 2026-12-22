@@ -351,6 +351,15 @@ class TestOtherReads:
         assert time_item["todo"] == -39 and time_item["dateUnitType"] == "days"
         assert dist_item["todo"] == 1500000 and dist_item["dateUnitType"] is None
 
+    async def test_accessories_raw_answers(self):
+        client, _ = await _ready_client({
+            ("GET", f"/v1/trackers/{TID}/accessories/live-wheels"): _resp(200, [{"id": "w"}]),
+            ("GET", f"/v1/trackers/{TID}/accessories/live-detects"): _resp(200, []),
+            ("GET", f"/v1/trackers/{TID}/settings/live-alarm"): NOT_SUPPORTED,
+        })
+        assert await client.get_accessories(2216122) == {
+            "live_wheels": [{"id": "w"}], "live_detects": [], "live_alarm": None}
+
     async def test_beacons_empty_when_unsupported(self):
         client, _ = await _ready_client({("GET", f"/v1/trackers/{TID}/recognition/beacons"): NOT_SUPPORTED})
         assert await client.get_tracker_beacons(2216122) == []
