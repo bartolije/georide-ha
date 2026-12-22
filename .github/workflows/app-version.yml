@@ -1,0 +1,52 @@
+name: App version
+
+# Daily: is a newer GeoRide app on Google Play? The integration uses the app's
+# own API, so a new app is the moment to check that its routes did not change.
+on:
+  schedule:
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  # Last app version compared with the integration: raise it after each review.
+  REVIEWED: "5.6.1"
+
+jobs:
+  google-play:
+    name: Newer GeoRide app on Google Play
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare the versions
+        run: |
+          python3 -I - <<'EOF'
+          import os, re, urllib.request
+          from pathlib import Path
+
+          reviewed = os.environ["REVIEWED"]
+          page = urllib.request.urlopen(urllib.request.Request(
+              "https://play.google.com/store/apps/details?id=com.georide&hl=en&gl=FR",
+              headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read().decode()
+          store = re.search(r'\[\[\["(\d+(?:\.\d+)+)"\]\]', page)
+          if store is None:  # page layout changed: say so, no reason to fail
+              print("::warning::No app version found on Google Play")
+          elif tuple(map(int, store[1].split("."))) > tuple(map(int, reviewed.split("."))):
+              Path("update.txt").write_text(f"GeoRide {store[1]} is on Google Play; the last version reviewed is {reviewed}.")
+              print(Path("update.txt").read_text())
+          else:
+              print(f"OK: GeoRide {store[1]} on Google Play, {reviewed} reviewed")
+          EOF
+      - name: Open an issue when the app is newer
+        if: hashFiles('update.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create georide-app-update --color 0E8A16 --description "A newer GeoRide app is out" --force
+          if [ "$(gh issue list --state open --label georide-app-update --json number --jq length)" = "0" ]; then
+            gh issue create --title "Newer GeoRide app: check the API routes" --label georide-app-update \
+              --body "$(printf '%s\n\nCompare the API routes of the new app with the ones the integration uses, then raise REVIEWED in `.github/workflows/app-version.yml`.' "$(cat update.txt)")"
+          fi
