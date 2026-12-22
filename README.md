@@ -141,7 +141,7 @@ suivantes.
 | `sensor` | Angle d'inclinaison max du dernier trajet | Désactivé par défaut. Degrés depuis la verticale ; attributs `max_left`, `max_right` et `side`. |
 | `sensor` | Tension batterie externe | Diagnostic. Tension de la batterie de la moto. |
 | `sensor` | Fin de l'abonnement | Diagnostic, désactivé par défaut. |
-| `sensor` | (un par entretien) | Un capteur diagnostic par entretien configuré dans l'appli, en km ou en jours restants (négatif = en retard). |
+| `sensor` | (un par entretien) | Un capteur diagnostic par entretien configuré dans l'appli, en km ou en jours restants (négatif = en retard). Un entretien « distance et durée » a deux capteurs. |
 | `binary_sensor` | En mouvement | Déduit de l'âge du dernier point GPS (moins de 5 min). |
 | `binary_sensor` | Alimentation branchée | Éteint quand le traceur perd l'alimentation de la moto : câble coupé ou batterie débranchée. |
 | `binary_sensor` | Volée | Allumé tant qu'un vol est déclaré à l'assistance GeoRide. |
