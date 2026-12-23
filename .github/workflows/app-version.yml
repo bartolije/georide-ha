@@ -13,7 +13,7 @@ permissions:
 
 env:
   # Last app version compared with the integration: raise it after each review.
-  REVIEWED: "5.6.1"
+  REVIEWED: "5.7.1"
 
 jobs:
   google-play:
